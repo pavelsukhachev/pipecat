@@ -45,13 +45,20 @@ class AsyncToolLLMExtension(BaseLLMExtension):
     # first, as the tool guidance closes the system instruction.
     order = 1
 
-    def __init__(self, **kwargs):
+    def __init__(self, *, include_async_tool_guidance: bool = True, **kwargs):
         """Initialize the extension.
 
         Args:
+            include_async_tool_guidance: Whether the guidance on asynchronous
+                tools joins the system instruction while one is registered.
+                The inshurik fork's ``LLMService`` passes its
+                ``enable_async_tool_cancellation`` here, so a tool registered
+                with ``cancel_on_interruption=False`` only to survive barge-in
+                leaves the prompt as given (LUCY-603).
             **kwargs: Additional arguments passed to the parent class.
         """
         super().__init__(**kwargs)
+        self._include_async_tool_guidance = include_async_tool_guidance
         self._has_async_tools = False
         # The cancel tools advertised, by name.
         self._cancel_tool_names: set[str] = set()
@@ -64,7 +71,7 @@ class AsyncToolLLMExtension(BaseLLMExtension):
         parts = []
         if self._cancel_tool_names:
             parts.append(ASYNC_TOOL_CANCELLATION_INSTRUCTIONS)
-        if self._has_async_tools:
+        if self._has_async_tools and self._include_async_tool_guidance:
             parts.append(ASYNC_TOOL_INSTRUCTIONS)
         return "\n\n".join(parts) or None
 
