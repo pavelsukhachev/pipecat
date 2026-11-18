@@ -212,6 +212,23 @@ class UserIdleController(BaseObject):
             self._user_turn_in_progress = False
             if not self._bot_speaking:
                 self._quiet_since = time.monotonic()
+                # Inshurik patch 6: restart the timer when the user's turn ends
+                # and the bot is not speaking. This covers a *filtered* barge-in:
+                # a short utterance ("yes"/"okay") during bot speech that never
+                # becomes a turn the LLM answers. Its UserStoppedSpeaking arrives
+                # AFTER BotStoppedSpeaking, so the BotStopped branch above saw
+                # the turn in progress and skipped the timer. Upstream re-arms
+                # via `wait_for_user()` from the user aggregator's empty-turn
+                # path, but that path returns early in realtime-service mode
+                # (Lucy's Grok engine), so without this the bot can sit silent
+                # for minutes (inshurik voice #61). `_start_timer` starts no
+                # idle timer while a function call is pending, and the waiting
+                # timer instead while background work is.
+                # `_waiting_for_user` is deliberately left alone: a normal
+                # turn's UserStopped also lands here before the bot answers,
+                # and that window must still count as "bot busy" for the
+                # interruption bookkeeping.
+                await self._start_timer()
         elif isinstance(frame, LLMMarkerResponseFrame) and frame.kind == "silent":
             # A reply the LLM chose to leave unspoken ends its turn like speech
             # would, with the silence going on: the next interval gets a fresh
