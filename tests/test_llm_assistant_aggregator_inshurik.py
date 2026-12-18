@@ -126,6 +126,26 @@ class TestSpokenLineGeneration(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(lines, ["Your premium would be"])
 
+    async def test_a_tts_start_after_an_interruption_with_no_open_turn_takes_no_stale_text(self):
+        # 1.17 resets at once for an interruption that finds no assistant turn open
+        # (here the reply's own end frame closed it). As on 1.16, a TTSStartedFrame
+        # straight after it may belong to audio still draining, so it takes no
+        # generation and that audio's words stay out of the context.
+        lines = await self._assistant_lines(
+            [
+                LLMFullResponseStartFrame(),
+                LLMTextFrame("Let me look that up."),
+                LLMFullResponseEndFrame(),
+                SleepFrame(),
+                InterruptionFrame(),
+                SleepFrame(),
+                TTSStartedFrame(append_to_context=True),
+                LLMTextFrame("stale words."),
+                LLMAssistantPushAggregationFrame(),
+            ]
+        )
+        self.assertEqual(lines, ["Let me look that up."])
+
 
 if __name__ == "__main__":
     unittest.main()
