@@ -585,14 +585,19 @@ def tool_names(peer):
 
 @pytest.mark.asyncio
 async def test_runtime_instruction_keeps_the_composed_guidance():
-    settings = RimeRealtimeLLMService.Settings(system_instruction="Support", tools=[slow_lookup])
+    # Inshurik (LUCY-603): an async tool adds its guidance only once the
+    # application opts in to async-tool semantics; a cancellable tool does.
+    settings = RimeRealtimeLLMService.Settings(
+        system_instruction="Support", tools=[stoppable_lookup]
+    )
+    guidance = f"{ASYNC_TOOL_CANCELLATION_INSTRUCTIONS}\n\n{ASYNC_TOOL_INSTRUCTIONS}"
     async with conversation(settings=settings) as (peer, service, worker, *_):
-        assert peer.settings["instructions"] == f"Support\n\n{ASYNC_TOOL_INSTRUCTIONS}"
+        assert peer.settings["instructions"] == f"Support\n\n{guidance}"
         await worker.queue_frame(
             LLMUpdateSettingsFrame(delta=service.Settings(system_instruction="Billing"))
         )
         await until(lambda: peer.settings["instructions"].startswith("Billing"))
-        assert peer.settings["instructions"] == f"Billing\n\n{ASYNC_TOOL_INSTRUCTIONS}"
+        assert peer.settings["instructions"] == f"Billing\n\n{guidance}"
         assert service._settings.system_instruction == peer.settings["instructions"]
 
 

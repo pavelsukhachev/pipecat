@@ -54,7 +54,9 @@ class AsyncToolLLMExtension(BaseLLMExtension):
                 The inshurik fork's ``LLMService`` passes its
                 ``enable_async_tool_cancellation`` here, so a tool registered
                 with ``cancel_on_interruption=False`` only to survive barge-in
-                leaves the prompt as given (LUCY-603).
+                leaves the prompt as given (LUCY-603). A tool registered with
+                ``cancellable_by_llm=True`` opts in on its own: while its cancel
+                tool is advertised, the guidance is added either way.
             **kwargs: Additional arguments passed to the parent class.
         """
         super().__init__(**kwargs)
@@ -71,7 +73,9 @@ class AsyncToolLLMExtension(BaseLLMExtension):
         parts = []
         if self._cancel_tool_names:
             parts.append(ASYNC_TOOL_CANCELLATION_INSTRUCTIONS)
-        if self._has_async_tools and self._include_async_tool_guidance:
+        # Inshurik (LUCY-603): only when the application opted in to async-tool
+        # semantics, with the service's flag or a tool the LLM may cancel.
+        if self._has_async_tools and (self._include_async_tool_guidance or self._cancel_tool_names):
             parts.append(ASYNC_TOOL_INSTRUCTIONS)
         return "\n\n".join(parts) or None
 
