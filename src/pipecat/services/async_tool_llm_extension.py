@@ -45,22 +45,13 @@ class AsyncToolLLMExtension(BaseLLMExtension):
     # first, as the tool guidance closes the system instruction.
     order = 1
 
-    def __init__(self, *, include_async_tool_guidance: bool = True, **kwargs):
+    def __init__(self, **kwargs):
         """Initialize the extension.
 
         Args:
-            include_async_tool_guidance: Whether the guidance on asynchronous
-                tools joins the system instruction while one is registered.
-                The inshurik fork's ``LLMService`` passes its
-                ``enable_async_tool_cancellation`` here, so a tool registered
-                with ``cancel_on_interruption=False`` only to survive barge-in
-                leaves the prompt as given (LUCY-603). A tool registered with
-                ``cancellable_by_llm=True`` opts in on its own: while its cancel
-                tool is advertised, the guidance is added either way.
             **kwargs: Additional arguments passed to the parent class.
         """
         super().__init__(**kwargs)
-        self._include_async_tool_guidance = include_async_tool_guidance
         self._has_async_tools = False
         # The cancel tools advertised, by name.
         self._cancel_tool_names: set[str] = set()
@@ -73,9 +64,13 @@ class AsyncToolLLMExtension(BaseLLMExtension):
         parts = []
         if self._cancel_tool_names:
             parts.append(ASYNC_TOOL_CANCELLATION_INSTRUCTIONS)
-        # Inshurik (LUCY-603): only when the application opted in to async-tool
-        # semantics, with the service's flag or a tool the LLM may cancel.
-        if self._has_async_tools and (self._include_async_tool_guidance or self._cancel_tool_names):
+        # Inshurik (LUCY-603): only while a cancel tool is advertised, i.e. once
+        # the application opted in to async-tool semantics (a tool registered
+        # with ``cancellable_by_llm=True``, or the service's
+        # ``enable_async_tool_cancellation``). A tool registered with
+        # ``cancel_on_interruption=False`` only to survive barge-in leaves the
+        # prompt as given.
+        if self._has_async_tools and self._cancel_tool_names:
             parts.append(ASYNC_TOOL_INSTRUCTIONS)
         return "\n\n".join(parts) or None
 

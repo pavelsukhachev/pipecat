@@ -552,13 +552,7 @@ class LLMService(AIService, Generic[TAdapter]):
         self._settings.extensions = []
         self._sort_extensions()
         # Every service has one: it contributes nothing until an async tool is registered.
-        # Inshurik: the async-tool guidance joins the system instruction only
-        # with ``enable_async_tool_cancellation``. A tool registered with
-        # ``cancel_on_interruption=False`` just to survive barge-in must not
-        # change the prompt the model is given (LUCY-603).
-        self._attach_extension(
-            AsyncToolLLMExtension(include_async_tool_guidance=self._enable_async_tool_cancellation)
-        )
+        self._attach_extension(AsyncToolLLMExtension())
         for entry in initial:
             self._attach_extension(entry() if callable(entry) else entry)
         # Whether the one-time realtime-service "no turn frames" warning has
