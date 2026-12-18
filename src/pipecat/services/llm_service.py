@@ -557,9 +557,7 @@ class LLMService(AIService, Generic[TAdapter]):
         # ``cancel_on_interruption=False`` just to survive barge-in must not
         # change the prompt the model is given (LUCY-603).
         self._attach_extension(
-            AsyncToolLLMExtension(
-                include_async_tool_guidance=self._enable_async_tool_cancellation
-            )
+            AsyncToolLLMExtension(include_async_tool_guidance=self._enable_async_tool_cancellation)
         )
         for entry in initial:
             self._attach_extension(entry() if callable(entry) else entry)

@@ -28,6 +28,7 @@ PROMPT = "You are a phone agent. Ask for the caller's first name."
 async def _composed(**kwargs) -> str:
     with patch.object(OpenAILLMService, "create_client"):
         llm = OpenAILLMService(api_key="test-key", **kwargs)
+
     # A plain coroutine, not an AsyncMock: 1.17 reads tool options such as
     # ``_pipecat_cancellable_by_llm`` off the handler, and every attribute of a
     # mock is truthy, which would advertise a cancel tool the app never asked for.
