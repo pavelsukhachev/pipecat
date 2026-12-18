@@ -18,11 +18,17 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from loguru import logger
 
-from pipecat.frames.frames import Frame, TTSSpeakFrame
+from pipecat.frames.frames import (
+    Frame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
+    LLMTextFrame,
+    TTSSpeakFrame,
+)
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.services.openai.llm import OpenAILLMService
-from pipecat.services.tts_service import TTSService
-from pipecat.tests.utils import run_test
+from pipecat.services.tts_service import TextAggregationMode, TTSService
+from pipecat.tests.utils import SleepFrame, run_test
 
 _PII = "Sarah Johnson, born March 3 1951, at 786 555 0100"
 
@@ -87,6 +93,31 @@ class _Stream:
         if not self._chunks:
             raise StopAsyncIteration
         return self._chunks.pop(0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", [TextAggregationMode.TOKEN, TextAggregationMode.SENTENCE])
+async def test_generating_tts_lines_carry_lengths_not_text(mode):
+    # Every "Generating TTS" line, at any level: per call (debug, or trace when
+    # streaming tokens) and the streamed turn's flush (debug).
+    tts = _SilentTTSService(text_aggregation_mode=mode)
+    words = _PII.split(" ")
+    frames = [LLMFullResponseStartFrame()]
+    frames += [LLMTextFrame(w if i == 0 else f" {w}") for i, w in enumerate(words)]
+    frames += [LLMTextFrame("."), LLMFullResponseEndFrame(), SleepFrame(0.2)]
+    lines, stop = _capture()
+    try:
+        await asyncio.wait_for(run_test(tts, frames_to_send=frames), timeout=5.0)
+    finally:
+        stop()
+    generating = [line for line in lines if "Generating TTS" in line]
+    assert generating, "no Generating TTS line was logged"
+    assert all("Sarah" not in g and "1951" not in g and "0100" not in g for g in generating)
+    assert all("chars)" in g for g in generating)
+    if mode == TextAggregationMode.TOKEN:
+        # The turn's flush line comes from the accumulated stream, at debug.
+        assert any("| DEBUG" in g for g in generating)
+        assert any("| TRACE" in g for g in generating)
 
 
 @pytest.mark.asyncio
