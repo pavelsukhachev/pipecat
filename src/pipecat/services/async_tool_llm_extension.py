@@ -64,7 +64,13 @@ class AsyncToolLLMExtension(BaseLLMExtension):
         parts = []
         if self._cancel_tool_names:
             parts.append(ASYNC_TOOL_CANCELLATION_INSTRUCTIONS)
-        if self._has_async_tools:
+        # Inshurik (LUCY-603): only while a cancel tool is advertised, i.e. once
+        # the application opted in to async-tool semantics (a tool registered
+        # with ``cancellable_by_llm=True``, or the service's
+        # ``enable_async_tool_cancellation``). A tool registered with
+        # ``cancel_on_interruption=False`` only to survive barge-in leaves the
+        # prompt as given.
+        if self._has_async_tools and self._cancel_tool_names:
             parts.append(ASYNC_TOOL_INSTRUCTIONS)
         return "\n\n".join(parts) or None
 
