@@ -2365,6 +2365,10 @@ class LLMAssistantAggregator(LLMContextAggregator):
 
         if not self._assistant_turn_start_timestamp:
             await self.reset()
+            # Inshurik patch 4: as on the interrupted-turn path below, a
+            # TTSStartedFrame straight after this reset may belong to a stream
+            # that is still draining.
+            self._interrupted_generation = self._aggregation_generation
             return
 
         # InterruptionFrame is a system frame, so it jumps ahead of the text

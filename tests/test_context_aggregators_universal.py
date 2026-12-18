@@ -4134,8 +4134,10 @@ class TestLLMAssistantAggregatorDeferredClose(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(self.aggregator._assistant_turn_interrupted)
 
-        # The next turn is an ordinary one.
-        await self.aggregator._trigger_assistant_turn_started()
+        # The next turn is an ordinary one. Inshurik patch 4: it opens with its
+        # LLMFullResponseStartFrame, which takes the generation the interruption's
+        # reset() moved to; text with no response start after a reset is dropped.
+        await self.aggregator._handle_llm_start(LLMFullResponseStartFrame())
         await self.aggregator._handle_text(TTSTextFrame("Hello", text_type=TextType.WORD))
         await self.aggregator._trigger_assistant_turn_stopped()
         await self._settle()

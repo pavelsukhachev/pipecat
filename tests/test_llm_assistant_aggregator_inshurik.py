@@ -64,6 +64,10 @@ class TestStaleTokensAfterInterruption(unittest.IsolatedAsyncioTestCase):
                 LLMTextFrame("Hello "),
                 SleepFrame(),
                 InterruptionFrame(),
+                # 1.17 closes an interrupted turn behind the text frames already
+                # queued (the user heard those). Let that close run first: the
+                # frames below arrive after it.
+                SleepFrame(),
                 # Still draining from the interrupted response: no new start frame yet.
                 LLMTextFrame("stale "),
                 LLMTextFrame("words "),
@@ -113,6 +117,7 @@ class TestSpokenLineGeneration(unittest.IsolatedAsyncioTestCase):
                 LLMTextFrame("Your premium would be "),
                 SleepFrame(),
                 InterruptionFrame(),
+                SleepFrame(),
                 # The interrupted reply's audio and words, still on their way.
                 TTSStartedFrame(append_to_context=True),
                 LLMTextFrame("forty dollars a month."),

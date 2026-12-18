@@ -28,7 +28,17 @@ PROMPT = "You are a phone agent. Ask for the caller's first name."
 async def _composed(**kwargs) -> str:
     with patch.object(OpenAILLMService, "create_client"):
         llm = OpenAILLMService(api_key="test-key", **kwargs)
-    llm.register_function("transfer", AsyncMock(), cancel_on_interruption=False)
+    # A plain coroutine, not an AsyncMock: 1.17 reads tool options such as
+    # ``_pipecat_cancellable_by_llm`` off the handler, and every attribute of a
+    # mock is truthy, which would advertise a cancel tool the app never asked for.
+    async def transfer(params):
+        pass
+
+    llm.register_function("transfer", transfer, cancel_on_interruption=False)
+    # On 1.17 the extensions read the registered tools when the service
+    # reconciles its built-in tools (at setup and before each inference); the
+    # system instruction is composed from what they then report.
+    llm._sync_extension_tools()
     await llm._update_settings(LLMSettings(system_instruction=PROMPT))
     return llm._settings.system_instruction
 
